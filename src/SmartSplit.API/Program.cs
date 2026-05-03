@@ -53,6 +53,10 @@ app.UseCors();
 app.UseSwagger();
 app.UseSwaggerUI();
 
+// Serve Angular SPA from wwwroot (production Docker build)
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 // Global exception handler
 app.Use(async (context, next) =>
 {
@@ -80,5 +84,8 @@ app.Use(async (context, next) =>
 app.MapCarter();
 app.MapHub<ExpenseHub>("/hubs/expenses").RequireCors("SignalR");
 app.MapGet("/health", () => Results.Ok("Healthy"));
+
+// SPA fallback: serve index.html for Angular routes
+app.MapFallbackToFile("index.html");
 
 app.Run();

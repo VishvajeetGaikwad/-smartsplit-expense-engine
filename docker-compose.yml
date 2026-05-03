@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  smartsplit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smartsplit-app
+    ports:
+      - "5003:5003"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5003
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
