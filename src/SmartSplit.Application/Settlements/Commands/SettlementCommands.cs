@@ -1,4 +1,5 @@
 using MediatR;
+using SmartSplit.Application.Abstractions;
 using SmartSplit.Application.DTOs;
 using SmartSplit.Domain.Abstractions;
 using SmartSplit.Domain.Entities;
@@ -13,7 +14,8 @@ public record SettleDebtCommand(SettleDebtRequest Request) : IRequest<Settlement
 public class SettleDebtHandler(
     ISettlementRepository settlementRepo,
     IGroupRepository groupRepo,
-    IExpenseEventRepository eventRepo) : IRequestHandler<SettleDebtCommand, SettlementDto>
+    IExpenseEventRepository eventRepo,
+    INotificationService notifications) : IRequestHandler<SettleDebtCommand, SettlementDto>
 {
     public async Task<SettlementDto> Handle(SettleDebtCommand cmd, CancellationToken ct)
     {
@@ -49,7 +51,7 @@ public class SettleDebtHandler(
             OccurredAt = DateTime.UtcNow
         }, ct);
 
-        return new SettlementDto(
+        var result = new SettlementDto(
             created.Id,
             created.GroupId,
             created.FromMemberId,
@@ -59,5 +61,10 @@ public class SettleDebtHandler(
             created.Amount,
             created.IsSettled,
             created.SettledAt);
+
+        // Real-time notification
+        await notifications.NotifySettlementMade(req.GroupId, from.Name, to.Name, req.Amount);
+
+        return result;
     }
 }

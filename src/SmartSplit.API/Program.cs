@@ -1,5 +1,8 @@
 using Carter;
+using SmartSplit.API.Hubs;
+using SmartSplit.API.Services;
 using SmartSplit.Application;
+using SmartSplit.Application.Abstractions;
 using SmartSplit.Infrastructure;
 using SmartSplit.Infrastructure.Data;
 
@@ -12,6 +15,10 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices();
 builder.Services.AddCarter();
 
+// SignalR for real-time updates
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<INotificationService, SignalRNotificationService>();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -22,6 +29,10 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
         policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+    options.AddPolicy("SignalR", policy =>
+        policy.AllowAnyMethod().AllowAnyHeader()
+              .SetIsOriginAllowed(_ => true)
+              .AllowCredentials());
 });
 
 var app = builder.Build();
@@ -67,6 +78,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapCarter();
+app.MapHub<ExpenseHub>("/hubs/expenses").RequireCors("SignalR");
 app.MapGet("/health", () => Results.Ok("Healthy"));
 
 app.Run();

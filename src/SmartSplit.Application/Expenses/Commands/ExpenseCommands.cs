@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MediatR;
+using SmartSplit.Application.Abstractions;
 using SmartSplit.Application.DTOs;
 using SmartSplit.Domain.Abstractions;
 using SmartSplit.Domain.Entities;
@@ -15,7 +16,8 @@ public record CreateExpenseCommand(CreateExpenseRequest Request) : IRequest<Expe
 public class CreateExpenseHandler(
     IExpenseRepository expenseRepo,
     IGroupRepository groupRepo,
-    IExpenseEventRepository eventRepo) : IRequestHandler<CreateExpenseCommand, ExpenseDto>
+    IExpenseEventRepository eventRepo,
+    INotificationService notifications) : IRequestHandler<CreateExpenseCommand, ExpenseDto>
 {
     public async Task<ExpenseDto> Handle(CreateExpenseCommand cmd, CancellationToken ct)
     {
@@ -53,7 +55,7 @@ public class CreateExpenseHandler(
             OccurredAt = DateTime.UtcNow
         }, ct);
 
-        return new ExpenseDto(
+        var result = new ExpenseDto(
             created.Id,
             created.GroupId,
             created.Description,
@@ -68,6 +70,11 @@ public class CreateExpenseHandler(
                 var member = group.Members.First(m => m.Id == s.MemberId);
                 return new ExpenseSplitDto(s.MemberId, member.Name, s.OwedAmount);
             }).ToList());
+
+        // Real-time notification: broadcast to all group members
+        await notifications.NotifyExpenseAdded(req.GroupId, req.Description, req.Amount, paidBy.Name);
+
+        return result;
     }
 
     private static List<ExpenseSplit> CalculateSplits(
@@ -159,7 +166,8 @@ public record DeleteExpenseCommand(Guid ExpenseId) : IRequest<bool>;
 
 public class DeleteExpenseHandler(
     IExpenseRepository expenseRepo,
-    IExpenseEventRepository eventRepo) : IRequestHandler<DeleteExpenseCommand, bool>
+    IExpenseEventRepository eventRepo,
+    INotificationService notifications) : IRequestHandler<DeleteExpenseCommand, bool>
 {
     public async Task<bool> Handle(DeleteExpenseCommand cmd, CancellationToken ct)
     {
@@ -176,6 +184,9 @@ public class DeleteExpenseHandler(
             Description = $"Expense \"{expense.Description}\" (₹{expense.Amount}) was deleted",
             OccurredAt = DateTime.UtcNow
         }, ct);
+
+        // Real-time notification
+        await notifications.NotifyExpenseDeleted(expense.GroupId, expense.Id, expense.Description);
 
         return true;
     }
